@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.0.0
+
+The simulator now runs in the browser.
+
+### Web app
+- The C++ physics core is compiled to WebAssembly with Emscripten (embind bindings in `src/wasm/`) and rendered
+  with three.js in a Vite + TypeScript app (`web/`).
+- Physically based fabric with sheen, soft shadow maps, two-sided cloth colours, beads and links for ropes and
+  chains, springs/particles views and strain heat-map.
+- Drag the cloth with mouse or touch; orbit, pan and zoom with OrbitControls; a control panel for every setting
+  (a bottom sheet on phones), Space to pause; shareable links that restore scene, variant, resolution,
+  integrator, seed, spring stiffness and view; PNG and OBJ downloads.
+
+### Core
+- New `DisplayMesh`: GPU-ready buffers (Loop-subdivided surface, normals, strain colours, spring lines, pins),
+  unit tested.
+- `MeshIO::toObj` for in-browser export.
+- `Simulation::setStiffnessScale`: scale every spring relative to the scene's own stiffness (×¼ to ×4 in the
+  panel); stiffening shrinks the time step by √scale so explicit integrators stay stable.
+- Jelly scene retuned to wobble and settle in view rather than bounce away.
+
+### Removed
+- The GLUT desktop viewer, the `fabricsim` command-line tool, command-line option parsing, and `Mat4` (three.js
+  owns the camera now).
+
+### Engineering
+- 86 native unit tests, a Node smoke test of the WebAssembly module, and CI that builds and smoke-tests the web
+  app and deploys it to GitHub Pages.
+
 ## 2.0.0
 
 ### Physics
@@ -15,7 +44,7 @@
 - Classic cloth (five pin styles), curtain and wrecking ball, flag, tablecloth, drape, tearing, trampoline,
   jelly cube, rope and rope bridge, pendulum and double pendulum, seeded random chain.
 
-### Viewer
+### Viewer (desktop, removed in 3.0)
 - Smooth surfaces: render-time Loop subdivision of the simulation mesh, per-pixel GLSL lighting with a fabric
   sheen (fixed-function fallback), and 4× multisample anti-aliasing.
 - Floor shadows, springs and particles views, strain heat-map, HUD and help overlay.

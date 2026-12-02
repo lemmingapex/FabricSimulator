@@ -1,6 +1,6 @@
 /**
  * @file Scenarios.h
- * Catalogue of ready-made scenes ("situations") shared by the GUI, CLI and tests.
+ * Catalogue of ready-made scenes ("situations") shared by the web app and the tests.
  */
 #ifndef FABRIC_SCENARIOS_H
 #define FABRIC_SCENARIOS_H
@@ -22,21 +22,30 @@ struct ScenarioOptions {
 };
 
 struct ScenarioInfo {
-	std::string key;          ///< Short identifier used on the command line.
+	std::string key;          ///< Short identifier used in links (#s=flag).
 	std::string title;
 	std::string description;
 	std::vector<std::string> variants; ///< Names of the variants (at least one).
 	int defaultResolution = 15;
 	std::function<Simulation(const ScenarioOptions&)> build;
+	int minResolution = 4;    ///< Smallest size the scene supports.
+	int maxResolution = 80;   ///< Largest size offered (equal to min: the size is fixed).
+
+	/// The resolution actually built for a request: 0 (or less) means the default, others are clamped.
+	int resolutionFor(int requested) const {
+		if (requested <= 0) return defaultResolution;
+		return requested < minResolution ? minResolution : (requested > maxResolution ? maxResolution : requested);
+	}
 };
 
-/// All scenarios in menu order (keys 1..9, 0 in the GUI map to the first ten).
+/// All scenarios in menu order.
 const std::vector<ScenarioInfo>& scenarios();
 
 /// Finds a scenario by key (case-insensitive) or 1-based menu number. Returns nullptr if not found.
 const ScenarioInfo* findScenario(std::string_view keyOrNumber);
 
-/// Convenience: build a scenario by key; throws std::invalid_argument for unknown keys.
+/// Builds a scenario by key, clamping options.resolution with ScenarioInfo::resolutionFor.
+/// Throws std::invalid_argument for unknown keys.
 Simulation buildScenario(std::string_view key, const ScenarioOptions& options = {});
 
 } // namespace fabric

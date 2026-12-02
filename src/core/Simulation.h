@@ -99,6 +99,15 @@ public:
 
 	void toggleDriver();
 
+	/**
+	 * Scales every spring's stiffness relative to the value the scene built it with (1 = as built).
+	 * Stiffer springs oscillate faster, so raising the scale above 1 also shrinks the time step by
+	 * the square root of the increase, keeping explicit integrators as stable as the scene was tuned.
+	 * Lowering it below 1 leaves the step alone. Non-positive or non-finite scales are ignored.
+	 */
+	void setStiffnessScale(Real scale);
+	Real stiffnessScale() const { return stiffnessScale_; }
+
 	// ---- Mouse interaction: grabbed particles become kinematic and follow a target point.
 	void grab(int particle, const Vec3& target);
 	void moveGrab(const Vec3& target);
@@ -133,6 +142,9 @@ private:
 
 	int grabbed_ = -1;
 	Vec3 grabTarget_;
+
+	Real stiffnessScale_ = 1;
+	std::vector<Real> baseStiffness_; ///< As-built stiffness per spring, captured on first scaling.
 
 	// Self-collision spatial hash buffers.
 	std::vector<int> cellStart_, cellEntries_, cellOf_;

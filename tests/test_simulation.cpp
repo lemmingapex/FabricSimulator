@@ -252,3 +252,38 @@ TEST(Simulation, MoveKeepsEverything) {
 	CHECK_EQ(std::get<SphereCollider>(moved.colliders().front()).center,
 	         std::get<SphereCollider>(reference.colliders().front()).center);
 }
+
+TEST(Simulation, StiffnessScaleIsRelativeToTheBuiltSprings) {
+	Simulation sim = hangingCloth();
+	const Real k0 = sim.system().springs().front().stiffness;
+	const Real dt0 = sim.settings().timeStep;
+
+	sim.setStiffnessScale(4);
+	CHECK_NEAR(sim.system().springs().front().stiffness, 4 * k0, 1e-12);
+	CHECK_NEAR(sim.settings().timeStep, dt0 / 2, 1e-12); // stiffer: smaller step
+
+	sim.setStiffnessScale(0.25);
+	CHECK_NEAR(sim.system().springs().front().stiffness, 0.25 * k0, 1e-12);
+	CHECK_NEAR(sim.settings().timeStep, dt0, 1e-12); // softer: never larger than as built
+
+	sim.setStiffnessScale(1);
+	CHECK_NEAR(sim.system().springs().front().stiffness, k0, 1e-12);
+	CHECK_NEAR(sim.settings().timeStep, dt0, 1e-12);
+
+	sim.setStiffnessScale(0);
+	sim.setStiffnessScale(std::nan(""));
+	CHECK_NEAR(sim.stiffnessScale(), 1, 0);
+}
+
+TEST(Simulation, StifferClothStretchesLessAndStaysStable) {
+	Real strain[2] = {0, 0};
+	const Real scales[2] = {0.25, 4};
+	for (int i = 0; i < 2; ++i) {
+		Simulation sim = buildScenario("classic");
+		sim.setStiffnessScale(scales[i]);
+		sim.advance(1.5, 100000);
+		CHECK(!sim.exploded());
+		strain[i] = sim.system().maxStrain();
+	}
+	CHECK(strain[1] < strain[0]);
+}

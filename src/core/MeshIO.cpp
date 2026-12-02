@@ -1,7 +1,7 @@
 #include "MeshIO.h"
 
 #include <cstdio>
-#include <fstream>
+#include <sstream>
 #include <ostream>
 #include <vector>
 
@@ -37,20 +37,10 @@ void writeObj(std::ostream& out, const ParticleSystem& sys, const std::string& o
 	}
 }
 
-bool writeObjFile(const std::string& path, const ParticleSystem& sys, const std::string& objectName) {
-	std::ofstream file(path);
-	if (!file) return false;
-	writeObj(file, sys, objectName);
-	return bool(file);
-}
-
-std::string sequencePath(const std::string& path, int frame) {
-	char number[16];
-	std::snprintf(number, sizeof number, "_%04d", frame);
-	const std::size_t dot = path.rfind('.');
-	const std::size_t slash = path.find_last_of("/\\");
-	if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return path + number;
-	return path.substr(0, dot) + number + path.substr(dot);
+std::string toObj(const ParticleSystem& sys, const std::string& objectName) {
+	std::ostringstream out;
+	writeObj(out, sys, objectName);
+	return out.str();
 }
 
 } // namespace fabric

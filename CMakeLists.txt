@@ -1,13 +1,10 @@
-# FabricSimulator build. Use the presets in CMakePresets.json:
+# FabricSimulator: C++ physics core compiled to WebAssembly for the web app in web/.
 #
-#   cmake --preset release && cmake --build --preset release && ctest --preset release
-#
-# Presets: release, debug, sanitize (ASan + UBSan), headless (no OpenGL). Output goes to build/<preset>/.
+#   Native (unit tests):   cmake --preset release && cmake --build --preset release && ctest --preset release
+#   WebAssembly module:    emcmake cmake --preset wasm && cmake --build --preset wasm
+#                          (or simply `npm run build` / `npm run dev` inside web/)
 cmake_minimum_required(VERSION 3.21) # CMakePresets.json schema v3
-project(FabricSimulator VERSION 2.0.0 LANGUAGES CXX)
-if(APPLE)
-  enable_language(OBJCXX) # src/app/MacInput.mm: scroll and pinch input that Apple's GLUT lacks
-endif()
+project(FabricSimulator VERSION 3.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,9 +13,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-option(FABRIC_BUILD_GUI "Build the OpenGL/GLUT viewer (FabricSimulator)" ON)
-option(FABRIC_BUILD_TESTS "Build the unit tests" ON)
-option(FABRIC_SANITIZE "Build everything with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
+option(FABRIC_SANITIZE "Build with AddressSanitizer + UndefinedBehaviorSanitizer (native only)" OFF)
 
 if(MSVC)
   set(FABRIC_WARNINGS /W4)
@@ -27,8 +22,8 @@ else()
 endif()
 
 if(FABRIC_SANITIZE)
-  if(MSVC)
-    message(FATAL_ERROR "FABRIC_SANITIZE is only supported with GCC/Clang")
+  if(MSVC OR EMSCRIPTEN)
+    message(FATAL_ERROR "FABRIC_SANITIZE is only supported for native GCC/Clang builds")
   endif()
   # float-cast-overflow is not part of -fsanitize=undefined on Clang; the self-collision hash relies on it.
   set(FABRIC_SANITIZERS -fsanitize=address,undefined,float-cast-overflow)
@@ -36,13 +31,13 @@ if(FABRIC_SANITIZE)
   add_link_options(${FABRIC_SANITIZERS})
 endif()
 
-# ---- Physics core: no OpenGL, no third-party dependencies -------------------------
+# ---- Physics core: no platform or third-party dependencies -------------------------
 add_library(fabric_core STATIC
   src/core/Builders.cpp
   src/core/Colliders.cpp
+  src/core/DisplayMesh.cpp
   src/core/Integrators.cpp
   src/core/MeshIO.cpp
-  src/core/Options.cpp
   src/core/ParticleSystem.cpp
   src/core/Scenarios.cpp
   src/core/Simulation.cpp
@@ -50,40 +45,35 @@ add_library(fabric_core STATIC
 target_include_directories(fabric_core PUBLIC src)
 target_compile_options(fabric_core PRIVATE ${FABRIC_WARNINGS})
 
-# ---- Headless CLI ----------------------------------------------------------------------
-add_executable(fabricsim src/cli/main.cpp)
-target_link_libraries(fabricsim PRIVATE fabric_core)
-target_compile_options(fabricsim PRIVATE ${FABRIC_WARNINGS})
-
-# ---- GUI -------------------------------------------------------------------------------
-if(FABRIC_BUILD_GUI)
-  set(OpenGL_GL_PREFERENCE LEGACY)
-  find_package(OpenGL)
-  find_package(GLUT)
-  if(OPENGL_FOUND AND GLUT_FOUND)
-    add_executable(FabricSimulator src/app/main.cpp src/app/Camera.cpp src/app/Renderer.cpp)
-    target_link_libraries(FabricSimulator PRIVATE fabric_core OpenGL::GL OpenGL::GLU GLUT::GLUT)
-    target_compile_options(FabricSimulator PRIVATE ${FABRIC_WARNINGS})
-    if(APPLE)
-      target_compile_definitions(FabricSimulator PRIVATE GL_SILENCE_DEPRECATION)
-      target_sources(FabricSimulator PRIVATE src/app/MacInput.mm)
-      target_link_libraries(FabricSimulator PRIVATE "-framework AppKit")
-    endif()
-  else()
-    message(WARNING "OpenGL/GLUT not found: building only the headless fabricsim tool. "
-                    "Install freeglut (e.g. apt install freeglut3-dev) or use the 'headless' preset.")
-  endif()
-endif()
-
-# ---- Tests -------------------------------------------------------------------------------
-if(FABRIC_BUILD_TESTS)
+if(EMSCRIPTEN)
+  # ---- WebAssembly module for the web app ------------------------------------------
+  # Output: web/src/generated/fabric.mjs (wasm embedded) + fabric.d.mts (TypeScript types).
+  set(FABRIC_WEB_OUT ${CMAKE_SOURCE_DIR}/web/src/generated)
+  add_executable(fabric_wasm src/wasm/bindings.cpp)
+  target_link_libraries(fabric_wasm PRIVATE fabric_core)
+  target_compile_options(fabric_wasm PRIVATE ${FABRIC_WARNINGS})
+  set_target_properties(fabric_wasm PROPERTIES
+    OUTPUT_NAME fabric
+    SUFFIX .mjs
+    RUNTIME_OUTPUT_DIRECTORY ${FABRIC_WEB_OUT})
+  target_link_options(fabric_wasm PRIVATE
+    -lembind
+    -sMODULARIZE=1
+    -sEXPORT_ES6=1
+    -sSINGLE_FILE=1
+    -sENVIRONMENT=web,node
+    -sALLOW_MEMORY_GROWTH=1
+    -sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAPU32
+    --emit-tsd ${FABRIC_WEB_OUT}/fabric.d.mts)
+else()
+  # ---- Native unit tests ------------------------------------------------------------
   enable_testing()
   add_executable(run_tests
     tests/test_main.cpp
+    tests/test_display.cpp
     tests/test_forces.cpp
     tests/test_geometry.cpp
     tests/test_integrators.cpp
-    tests/test_mat4.cpp
     tests/test_scenarios.cpp
     tests/test_simulation.cpp
     tests/test_subdivision.cpp)
@@ -91,10 +81,4 @@ if(FABRIC_BUILD_TESTS)
   target_include_directories(run_tests PRIVATE tests)
   target_compile_options(run_tests PRIVATE ${FABRIC_WARNINGS})
   add_test(NAME unit_tests COMMAND run_tests)
-
-  # Smoke tests: every scenario runs headless for a short while without blowing up.
-  foreach(scenario classic curtain flag tablecloth drape tear trampoline jelly rope pendulum chain)
-    add_test(NAME smoke_${scenario} COMMAND fabricsim --scenario ${scenario} --steps 200 --quiet)
-  endforeach()
-  add_test(NAME smoke_benchmark COMMAND fabricsim --benchmark --steps 20)
 endif()

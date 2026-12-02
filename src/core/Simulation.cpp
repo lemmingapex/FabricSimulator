@@ -34,6 +34,20 @@ void Simulation::toggleDriver() {
 	}
 }
 
+void Simulation::setStiffnessScale(Real scale) {
+	if (!(scale > 0) || !std::isfinite(scale)) return;
+	std::vector<Spring>& springs = system_.springs();
+	if (baseStiffness_.size() != springs.size()) {
+		baseStiffness_.resize(springs.size());
+		for (std::size_t i = 0; i < springs.size(); ++i) baseStiffness_[i] = springs[i].stiffness / stiffnessScale_;
+	}
+	for (std::size_t i = 0; i < springs.size(); ++i) springs[i].stiffness = baseStiffness_[i] * scale;
+
+	// The stable explicit step scales with 1/sqrt(k); only ever shrink it relative to the as-built step.
+	settings_.timeStep *= std::sqrt(std::max(stiffnessScale_, Real(1)) / std::max(scale, Real(1)));
+	stiffnessScale_ = scale;
+}
+
 void Simulation::applyKinematics(Real h) {
 	// Kinematic particles move in a straight line to their target over the step:
 	// integrators advance them by x += v*h because their acceleration is zero.

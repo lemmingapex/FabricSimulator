@@ -293,13 +293,14 @@ Simulation jelly(const ScenarioOptions& o) {
 	Simulation sim;
 	LatticeSpec spec;
 	spec.n = n;
-	spec.origin = Vec3{0, 1.6, 0};
+	spec.origin = Vec3{0, 1.25, 0};
 	spec.spacing = 1.0 / (n - 1);
 	spec.particleMass = 1.0 / (n * n * n);
 	// Scale stiffness with resolution so the cube keeps its overall (wobbly) firmness.
 	spec.stiffness = 6.0 * (n - 1);
-	spec.springDamping = 0.005 * (n - 1);
-	spec.rotation = Vec3{0.45, 0.3, 0.25};
+	// Internal damping makes it wobble and settle rather than bounce away.
+	spec.springDamping = 0.012 * (n - 1);
+	spec.rotation = Vec3{0.3, 0.2, 0.15};
 	buildLattice(sim.system(), spec);
 	Fabric material;
 	material.dragRate = 0.2;
@@ -309,8 +310,8 @@ Simulation jelly(const ScenarioOptions& o) {
 	sim.settings().collision.margin = 0.01;
 	if (onSphere) sim.colliders().push_back(SphereCollider{Vec3{0.35, 0.4, 0.1}, 0.4, {}, {}});
 	addFloor(sim);
-	sim.hints().cameraCenter = Vec3{0, 0.7, 0};
-	sim.hints().cameraDistance = 3.8;
+	sim.hints().cameraCenter = Vec3{0, 0.6, -0.6};
+	sim.hints().cameraDistance = 4.2;
 	sim.hints().variantName = onSphere ? "onto a sphere" : "drop";
 	return sim;
 }
@@ -355,7 +356,7 @@ std::string lower(std::string_view s) {
 const std::vector<ScenarioInfo>& scenarios() {
 	static const std::vector<ScenarioInfo> list = {
 		{"classic", "Classic cloth", "Cloth falling onto a ball, with five pin styles.",
-		 {"two corners", "all edges", "two edges", "four corners", "one corner"}, 25, classic},
+		 {"two corners", "all edges", "two edges", "four corners", "one corner"}, 25, classic, 2},
 		{"curtain", "Curtain & wrecking ball", "A curtain hanging from a rod with a wrecking ball swinging through it.",
 		 {"curtain rod", "curtain rings"}, 25, curtain},
 		{"flag", "Flag in the wind", "A flag on a pole in gusty wind with aerodynamic forces.", {"breeze", "gale"}, 25, flag},
@@ -366,13 +367,13 @@ const std::vector<ScenarioInfo>& scenarios() {
 		{"tear", "Tearing", "Over-stretched springs break; push a ball through a sheet or rip it with the mouse.",
 		 {"framed sheet + ball", "curtain (drag to rip)"}, 30, tear},
 		{"trampoline", "Trampoline", "A sheet pinned at every edge with a ball bouncing on it.", {"bouncing ball"}, 25, trampoline},
-		{"jelly", "Jelly cube", "A 3D lattice of springs: wobbly gelatin dropped on the floor.", {"drop", "onto a sphere"}, 6, jelly},
+		{"jelly", "Jelly cube", "A 3D lattice of springs: wobbly gelatin dropped on the floor.", {"drop", "onto a sphere"}, 6, jelly, 2, 16},
 		{"rope", "Rope", "A rope with bending stiffness swinging over an obstacle, or a sagging rope bridge.",
-		 {"swinging rope", "rope bridge"}, 40, rope},
+		 {"swinging rope", "rope bridge"}, 40, rope, 3},
 		{"pendulum", "Pendulum", "A two-particle spring pendulum, or a double pendulum.", {"single", "double"}, 1,
-		 pendulum},
+		 pendulum, 1, 1},
 		{"chain", "Random chain", "A seeded, reproducible chain of randomly placed particles.", {"random"}, 15,
-		 chain},
+		 chain, 2},
 	};
 	return list;
 }
@@ -395,7 +396,9 @@ const ScenarioInfo* findScenario(std::string_view keyOrNumber) {
 Simulation buildScenario(std::string_view key, const ScenarioOptions& options) {
 	const ScenarioInfo* info = findScenario(key);
 	if (!info) throw std::invalid_argument("unknown scenario: " + std::string(key));
-	return info->build(options);
+	ScenarioOptions clamped = options;
+	clamped.resolution = info->resolutionFor(options.resolution);
+	return info->build(clamped);
 }
 
 } // namespace fabric

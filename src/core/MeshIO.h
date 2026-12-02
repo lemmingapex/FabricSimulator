@@ -1,7 +1,7 @@
 /**
  * @file MeshIO.h
  * Export of the current simulation state as Wavefront OBJ, so frames can be
- * rendered or inspected in Blender, MeshLab, etc.
+ * rendered or inspected in Blender, MeshLab, etc. (the web app offers it as a download).
  */
 #ifndef FABRIC_MESH_IO_H
 #define FABRIC_MESH_IO_H
@@ -19,11 +19,8 @@ namespace fabric {
  */
 void writeObj(std::ostream& out, const ParticleSystem& sys, const std::string& objectName = "fabric");
 
-/// Writes an OBJ file. Returns false (and leaves errno set) if the file cannot be written.
-bool writeObjFile(const std::string& path, const ParticleSystem& sys, const std::string& objectName = "fabric");
-
-/// "out.obj" + 7 -> "out_0007.obj" (frame numbering for sequences).
-std::string sequencePath(const std::string& path, int frame);
+/// The OBJ text as a string.
+std::string toObj(const ParticleSystem& sys, const std::string& objectName = "fabric");
 
 } // namespace fabric
 

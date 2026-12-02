@@ -78,8 +78,12 @@ h·ω_max stays inside their stability region on the imaginary axis:
 
 **Refining a cloth of fixed size makes it stiffer numerically.** Each particle gets lighter (m ∝ 1/N²) while the
 springs keep their stiffness, so ω_max ∝ N. The physical scenes therefore scale their default time step with
-1/N, and the GUI picks a new step automatically when you change resolution. The implicit solver does not have
+1/N, and the app picks a new step automatically when you change resolution. The implicit solver does not have
 this limit.
+
+The same reasoning applies to the **spring stiffness** slider: ω_max ∝ √k, so scaling every spring by *s* > 1
+shrinks the step by √*s* (`Simulation::setStiffnessScale`) and keeps h·ω_max where the scene was tuned. Softer
+springs (*s* < 1) would allow a longer step, but the step is left alone so collisions stay as accurate as before.
 
 ### Implicit Euler (Baraff & Witkin 1998)
 

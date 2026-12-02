@@ -14,25 +14,29 @@ Roughly ordered by value for effort. Each one names where in the code it would g
 - **Rigid bodies**: let the balls be pushed back by the cloth (two-way coupling), starting with dynamic spheres.
 - **Pressure**: give closed meshes internal pressure so the jelly lattice surface becomes a balloon or pillow.
 - **Better wind**: a coarse grid fluid or curl noise for turbulence; occlusion so the cloth shelters itself.
-- **Parallelism**: split the spring loop by colour (graph colouring) or use per-thread force buffers, and
-  parallelise the CG dot products. `std::execution::par` or OpenMP behind a build flag.
+- **Run physics off the main thread**: move the WebAssembly simulation into a Web Worker so heavy scenes never
+  stutter the UI; buffers can be shared with `SharedArrayBuffer` (needs cross-origin isolation headers).
+- **WebGPU compute**: run springs and integration on the GPU for very large cloth (100k+ particles).
+- **WebAssembly SIMD and threads**: `-msimd128` for the spring loop; pthreads for parallel force accumulation.
 
 ## Simulation features
 - **Scene files**: load scenarios from JSON/TOML (cloth size, pins, colliders, materials) instead of C++.
 - **Mesh import**: build cloth from an arbitrary OBJ triangle mesh (springs from edges and opposite vertices).
 - **Seams and stitching**: join separate panels, the first step towards garments.
-- **Recording and replay**: save the state each frame, then scrub through time in the GUI.
+- **Recording and replay**: save the state each frame, then scrub through time with a timeline slider.
 - **Checkpoint / restore** of `Simulation` state, which is also useful for regression tests.
 
 ## Rendering and UI
-- **Modern OpenGL or a WebGL build**: a shader pipeline (GLFW + GL 3.3 core) with a fabric texture, normal
-  mapping and soft shadows. Or compile the core to WebAssembly and run it in a browser.
-- **Dear ImGui panel** for live sliders: stiffness, damping, wind strength and direction, tear strain.
-- **Energy and strain plots** in the HUD (the data is already in `fabricsim --csv`).
-- **Video export**: pipe `--screenshot` frames to ffmpeg, or add a `--record` mode.
+- **Fabric textures**: UV coordinates from the grid, woven normal maps, printed patterns (a flag image).
+- **More material sliders**: damping, mass and bend stiffness on their own (overall spring stiffness is already
+  in the panel via `Simulation::setStiffnessScale`).
+- **Energy and strain plots**: a small live chart in the HUD.
+- **Video export**: record the canvas with `MediaRecorder` to WebM.
+- **Scene editor**: drag colliders and pins around in the page.
 
 ## Engineering
-- **Golden-image tests**: compare `--screenshot` output with reference images in CI (Linux with Xvfb).
-- **Regression baselines**: keep `fabricsim --csv` energy curves for each scenario and fail if they drift.
-- **Fuzzing** the option parser and the scenario builders (libFuzzer).
-- **Packaging**: `cmake --install`, a Homebrew formula, prebuilt release binaries from CI.
+- **Browser tests in CI**: drive the built site with Playwright (headless Chrome) to check rendering, picking and
+  links, and compare golden screenshots.
+- **Regression baselines**: record per-scenario energy curves and fail CI if they drift.
+- **Fuzzing** the scenario builders and the bindings (libFuzzer).
+- **PWA**: offline support and "install to home screen".

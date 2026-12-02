@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Built from ../src by `npm run wasm`
+src/generated/

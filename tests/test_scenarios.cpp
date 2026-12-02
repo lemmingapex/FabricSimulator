@@ -1,8 +1,7 @@
-// Scenario catalogue, command-line options and OBJ export.
+// Scenario catalogue and OBJ export.
 #include "TestFramework.h"
 
 #include "core/MeshIO.h"
-#include "core/Options.h"
 #include "core/Scenarios.h"
 
 #include <algorithm>
@@ -56,6 +55,24 @@ TEST(Scenarios, EveryScenarioWorksWithTheImplicitSolver) {
 	}
 }
 
+TEST(Scenarios, ResolutionIsClampedToEachScenesRange) {
+	for (const ScenarioInfo& s : scenarios()) {
+		CHECK(s.minResolution >= 1);
+		CHECK(s.minResolution <= s.defaultResolution);
+		CHECK(s.defaultResolution <= s.maxResolution);
+		CHECK_EQ(s.resolutionFor(0), s.defaultResolution);
+		CHECK_EQ(s.resolutionFor(-3), s.defaultResolution);
+		CHECK_EQ(s.resolutionFor(1), s.minResolution);
+		CHECK_EQ(s.resolutionFor(1 << 30), s.maxResolution);
+	}
+	// A huge request (e.g. from a link) builds the largest supported size, not billions of particles.
+	ScenarioOptions huge;
+	huge.resolution = 20000;
+	CHECK_EQ(buildScenario("classic", huge).system().particleCount(), std::size_t(80 * 80));
+	CHECK_EQ(buildScenario("jelly", huge).system().particleCount(), std::size_t(16 * 16 * 16));
+	CHECK_EQ(buildScenario("pendulum", huge).system().particleCount(), std::size_t(2));
+}
+
 TEST(Scenarios, ResolutionControlsParticleCount) {
 	ScenarioOptions o;
 	o.resolution = 12;
@@ -82,7 +99,7 @@ TEST(Scenarios, ClassicPinStyles) {
 		CHECK_EQ(pinned, expected[style]);
 	}
 	ScenarioOptions wrap;
-	wrap.variant = 5; // wraps around, like the 't' key
+	wrap.variant = 5; // out-of-range variants wrap around
 	CHECK_EQ(buildScenario("classic", wrap).hints().variantName, std::string("two corners"));
 }
 
@@ -117,67 +134,6 @@ TEST(Scenarios, Lookup) {
 	CHECK(threw);
 }
 
-TEST(Options, PositionalShorthand) {
-	const Options o = parseOptions(std::vector<std::string>{".04", "15", "RungeKutta4"});
-	CHECK(o.error.empty());
-	CHECK_NEAR(o.timeStep, 0.04, 1e-12);
-	CHECK_EQ(o.resolution, 15);
-	CHECK_EQ(o.integrator, std::string("RungeKutta4"));
-}
-
-TEST(Options, NamedFlags) {
-	const Options o = parseOptions(std::vector<std::string>{"--scenario", "flag", "-i", "implicit", "--dt=0.01",
-	                                                         "--size", "30", "--wind", "--tear", "--seed", "42",
-	                                                         "--steps", "10", "--export", "out.obj", "--variant=1"});
-	CHECK(o.error.empty());
-	CHECK_EQ(o.scenario, std::string("flag"));
-	CHECK_EQ(o.integrator, std::string("implicit"));
-	CHECK_NEAR(o.timeStep, 0.01, 1e-12);
-	CHECK_EQ(o.resolution, 30);
-	CHECK(o.wind);
-	CHECK(o.tearing);
-	CHECK_EQ(o.seed, 42u);
-	CHECK_EQ(o.steps, 10);
-	CHECK_EQ(o.exportPath, std::string("out.obj"));
-	CHECK_EQ(o.variant, 1);
-}
-
-TEST(Options, Errors) {
-	CHECK(!parseOptions(std::vector<std::string>{"--bogus"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"--dt", "abc"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"--dt", "-1"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"--size"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"0.04", "15x"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"0.04", "15", "RK4", "extra"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"--dt", "inf"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"--dt", "nan"}).error.empty());
-	CHECK(!parseOptions(std::vector<std::string>{"--export-every", "5"}).error.empty());
-	CHECK(parseOptions(std::vector<std::string>{"-h"}).help);
-	CHECK(!parseOptions(std::vector<std::string>{}).stepsGiven);
-	CHECK(parseOptions(std::vector<std::string>{"--steps", "500"}).stepsGiven);
-}
-
-TEST(Options, MakeSimulationAppliesSettings) {
-	Options o = parseOptions(std::vector<std::string>{"--scenario", "curtain", "-i", "verlet", "--dt", "0.001",
-	                                                   "--wind", "--self-collision", "--driver", "-n", "9"});
-	Simulation sim;
-	std::string error;
-	REQUIRE(makeSimulation(o, sim, error));
-	CHECK_EQ(std::string(sim.integrator().name()), std::string("Verlet"));
-	CHECK_NEAR(sim.settings().timeStep, 0.001, 1e-15);
-	CHECK(sim.system().forces().wind.enabled);
-	CHECK(sim.settings().selfCollision);
-	CHECK(sim.settings().driver.enabled);
-	CHECK_EQ(sim.system().particleCount(), std::size_t(81));
-
-	o.scenario = "nope";
-	CHECK(!makeSimulation(o, sim, error));
-	CHECK(error.find("nope") != std::string::npos);
-	o.scenario = "classic";
-	o.integrator = "warp-drive";
-	CHECK(!makeSimulation(o, sim, error));
-}
-
 TEST(MeshIO, WritesClothAsTriangles) {
 	ScenarioOptions o;
 	o.resolution = 5;
@@ -206,8 +162,11 @@ TEST(MeshIO, WritesRopesAsLines) {
 	CHECK_EQ(countLines(out.str(), "f "), 0);
 }
 
-TEST(MeshIO, SequencePaths) {
-	CHECK_EQ(sequencePath("out.obj", 7), std::string("out_0007.obj"));
-	CHECK_EQ(sequencePath("dir.v2/frame", 12), std::string("dir.v2/frame_0012"));
-	CHECK_EQ(sequencePath("a/b/c.obj", 123), std::string("a/b/c_0123.obj"));
+TEST(MeshIO, ToObjMatchesWriteObj) {
+	ScenarioOptions o;
+	o.resolution = 4;
+	Simulation sim = buildScenario("classic", o);
+	std::ostringstream out;
+	writeObj(out, sim.system(), "classic");
+	CHECK_EQ(toObj(sim.system(), "classic"), out.str());
 }

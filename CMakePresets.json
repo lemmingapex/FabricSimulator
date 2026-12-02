@@ -6,47 +6,38 @@
       "name": "base",
       "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
-      }
+      "cacheVariables": { "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" }
     },
     {
       "name": "release",
-      "displayName": "Release (GUI + CLI + tests)",
+      "displayName": "Native release (core + unit tests)",
       "inherits": "base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
       "name": "debug",
-      "displayName": "Debug",
+      "displayName": "Native debug",
       "inherits": "base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "sanitize",
-      "displayName": "AddressSanitizer + UBSan",
+      "displayName": "Native AddressSanitizer + UBSan",
       "inherits": "base",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "FABRIC_SANITIZE": "ON",
-        "FABRIC_BUILD_GUI": "OFF"
-      }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "FABRIC_SANITIZE": "ON" }
     },
     {
-      "name": "headless",
-      "displayName": "Headless (no OpenGL: core, CLI, tests)",
+      "name": "wasm",
+      "displayName": "WebAssembly module for web/ (run via emcmake)",
       "inherits": "base",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "FABRIC_BUILD_GUI": "OFF"
-      }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     }
   ],
   "buildPresets": [
     { "name": "release", "configurePreset": "release", "configuration": "Release" },
     { "name": "debug", "configurePreset": "debug", "configuration": "Debug" },
     { "name": "sanitize", "configurePreset": "sanitize", "configuration": "RelWithDebInfo" },
-    { "name": "headless", "configurePreset": "headless", "configuration": "Release" }
+    { "name": "wasm", "configurePreset": "wasm", "configuration": "Release" }
   ],
   "testPresets": [
     {
@@ -57,7 +48,6 @@
     },
     { "name": "release", "inherits": "base", "configurePreset": "release", "configuration": "Release" },
     { "name": "debug", "inherits": "base", "configurePreset": "debug", "configuration": "Debug" },
-    { "name": "sanitize", "inherits": "base", "configurePreset": "sanitize", "configuration": "RelWithDebInfo" },
-    { "name": "headless", "inherits": "base", "configurePreset": "headless", "configuration": "Release" }
+    { "name": "sanitize", "inherits": "base", "configurePreset": "sanitize", "configuration": "RelWithDebInfo" }
   ]
 }
