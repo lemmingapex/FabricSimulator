@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake, OpenGL and GLUT
+        run: sudo apt-get update && sudo apt-get install -y cmake freeglut3-dev libglu1-mesa-dev mesa-common-dev
+      - name: Build and test (release preset)
+        run: |
+          cmake --preset release
+          cmake --build --preset release -j
+          ctest --preset release
+      - name: Sanitizers (ASan + UBSan)
+        run: |
+          cmake --preset sanitize
+          cmake --build --preset sanitize -j
+          ctest --preset sanitize
+      - name: Headless run + OBJ export
+        run: build/release/fabricsim --scenario drape --steps 300 --export drape.obj && test -s drape.obj
+      - name: Benchmark
+        run: build/release/fabricsim --benchmark --steps 100
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test (release preset)
+        run: |
+          cmake --preset release
+          cmake --build --preset release -j
+          ctest --preset release
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test (headless preset, MSVC)
+        run: |
+          cmake --preset headless
+          cmake --build --preset headless
+          ctest --preset headless

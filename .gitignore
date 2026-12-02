@@ -1,5 +1,7 @@
-# Compiled Object files
-*.slo
-*.lo
-*.o
+# Build trees (one per CMake preset)
+/build/
 
+# Simulation exports written into the working directory
+/*.obj
+/*.bmp
+/*.csv
