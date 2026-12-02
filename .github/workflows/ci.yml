@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests (release preset)
+        run: |
+          cmake --preset release
+          cmake --build --preset release -j
+          ctest --preset release
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests under ASan + UBSan
+        run: |
+          cmake --preset sanitize
+          cmake --build --preset sanitize -j
+          ctest --preset sanitize
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - run: npm ci
+      - name: Build (WebAssembly + type-check + bundle)
+        run: npm run build
+      - name: Smoke test the WebAssembly module
+        run: npm run smoke
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        with:
+          path: web/dist
+
+  deploy:
+    # Publishes the site to GitHub Pages (enable Pages with source "GitHub Actions" in the repo settings).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [native-tests, sanitizers, web]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

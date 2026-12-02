@@ -1,0 +1,262 @@
+:root {
+  --bg: #1a1c24;
+  --panel: rgba(28, 30, 40, 0.86);
+  --panel-border: rgba(255, 255, 255, 0.08);
+  --text: #e8e8f0;
+  --muted: #9a9cb0;
+  --accent: #9d93e0;
+  --accent-strong: #b8b0f5;
+  --warn: #ff7a66;
+  --radius: 10px;
+  color-scheme: dark;
+  font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+}
+
+#viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* we handle touch gestures */
+}
+
+/* ---- Heads-up display ------------------------------------------------------ */
+
+#hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: rgba(20, 22, 30, 0.55);
+  font: 12px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  white-space: pre;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+}
+
+#banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: rgba(120, 30, 24, 0.9);
+  color: #fff;
+}
+
+#toast {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: rgba(20, 22, 30, 0.75);
+  color: var(--accent-strong);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+
+#toast.visible {
+  opacity: 1;
+}
+
+/* ---- Control panel ---------------------------------------------------------------- */
+
+#panel {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: 280px;
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  transition: transform 0.2s ease;
+}
+
+#panel.collapsed {
+  transform: translateX(calc(100% + 24px));
+}
+
+#panel h1 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+#panel h2 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+#panel section {
+  padding: 12px 0;
+  border-top: 1px solid var(--panel-border);
+}
+
+#panel label {
+  display: block;
+  margin: 6px 0;
+}
+
+#panel label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#panel select,
+#panel input[type='range'] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+#panel select {
+  padding: 5px 6px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: #23252f;
+  color: var(--text);
+}
+
+input[type='range'],
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+input:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.value {
+  float: right;
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  margin: 4px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.buttons {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+
+button {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: #2b2d3a;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #363949;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.icon-button {
+  position: fixed;
+  top: 12px;
+  right: 304px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 16px;
+  transition: right 0.2s ease;
+}
+
+#panel.collapsed ~ .icon-button,
+.icon-button.panel-hidden {
+  right: 12px;
+}
+
+/* ---- Loading overlay ----------------------------------------------------------------- */
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 16px;
+}
+
+#loading[hidden] {
+  display: none;
+}
+
+/* ---- Small screens: panel becomes a bottom sheet ---------------------------------- */
+
+@media (max-width: 700px) {
+  #panel {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 55vh;
+  }
+
+  #panel.collapsed {
+    transform: translateY(calc(100% + 24px));
+  }
+
+  .icon-button,
+  #panel.collapsed ~ .icon-button {
+    top: 8px;
+    right: 8px;
+  }
+
+  #hud {
+    font-size: 10px;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100vw - 60px);
+  }
+}

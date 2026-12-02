@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Cloth, rope and jelly simulation in your browser: C++ physics in WebAssembly, rendered with three.js." />
+    <title>Fabric Simulator</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 6c6 3 18 3 24 0v18c-6 3-18 3-24 0z' fill='%238f86c9'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="viewport"></div>
+
+    <div id="hud" aria-live="polite"></div>
+    <div id="banner" hidden></div>
+    <div id="toast" role="status"></div>
+
+    <button id="panel-toggle" class="icon-button" aria-controls="panel" aria-expanded="true" title="Show/hide controls">☰</button>
+
+    <aside id="panel" aria-label="Simulation controls">
+      <h1>Fabric Simulator</h1>
+
+      <section>
+        <h2>Scene</h2>
+        <label>Scenario <select id="scenario"></select></label>
+        <p id="scenario-description" class="hint"></p>
+        <label>Variant <select id="variant"></select></label>
+        <label>Resolution <span class="value" id="resolution-value"></span>
+          <input id="resolution" type="range" min="2" max="80" step="1" />
+        </label>
+        <div class="buttons">
+          <button id="reset" title="Reset the scene">Reset</button>
+          <button id="reseed" title="New random wind gusts / chain layout">New seed</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Simulation</h2>
+        <label>Integrator <select id="integrator"></select></label>
+        <p id="integrator-description" class="hint"></p>
+        <label>Time step <span class="value" id="dt-value"></span></label>
+        <div class="buttons">
+          <button id="dt-down" title="Halve the time step">½ dt</button>
+          <button id="dt-up" title="Double the time step">2× dt</button>
+        </div>
+        <label>Playback speed <span class="value" id="speed-value"></span>
+          <input id="speed" type="range" min="-3" max="2" step="0.25" />
+        </label>
+        <div class="buttons">
+          <button id="pause" title="Pause / resume (space)">Pause</button>
+          <button id="step" title="Single step while paused">Step</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Forces</h2>
+        <label>Spring stiffness <span class="value" id="stiffness-value"></span>
+          <input id="stiffness" type="range" min="-2" max="2" step="0.25" />
+        </label>
+        <p class="hint">Relative to the scene's own springs. Stiffer cloth stretches less and needs a smaller time step, so the step shrinks with it.</p>
+        <label class="check"><input id="wind" type="checkbox" /> Wind</label>
+        <label>Wind speed <span class="value" id="wind-strength-value"></span>
+          <input id="wind-strength" type="range" min="0" max="15" step="0.5" />
+        </label>
+        <label class="check"><input id="driver" type="checkbox" /> Shake the pins</label>
+        <label class="check"><input id="tear" type="checkbox" /> Tearing</label>
+        <label>Tear at stretch <span class="value" id="tear-strain-value"></span>
+          <input id="tear-strain" type="range" min="0.1" max="1.5" step="0.05" />
+        </label>
+        <label class="check"><input id="self-collision" type="checkbox" /> Self-collision</label>
+      </section>
+
+      <section>
+        <h2>View</h2>
+        <label>Mode
+          <select id="view-mode">
+            <option value="shaded">Shaded</option>
+            <option value="springs">Springs</option>
+            <option value="particles">Particles</option>
+          </select>
+        </label>
+        <label class="check"><input id="strain" type="checkbox" /> Strain colours</label>
+        <label class="check"><input id="shadows" type="checkbox" /> Shadows</label>
+        <label>Smoothing <span class="value" id="smoothing-value"></span>
+          <input id="smoothing" type="range" min="0" max="3" step="1" />
+        </label>
+        <div class="buttons">
+          <button id="camera" title="Reset camera">Reset camera</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Share &amp; export</h2>
+        <div class="buttons">
+          <button id="copy-link" title="Copy a link to this scene and settings">Copy link</button>
+          <button id="export-png" title="Save a PNG of the view">PNG</button>
+          <button id="export-obj" title="Download the current mesh as OBJ">OBJ</button>
+        </div>
+        <p class="hint">Drag the cloth to pull it. Drag elsewhere to orbit; right-drag or shift-drag pans; scroll or pinch zooms. Space pauses.</p>
+      </section>
+    </aside>
+
+    <div id="loading">Loading physics…</div>
+    <noscript>Fabric Simulator needs JavaScript and WebGL.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

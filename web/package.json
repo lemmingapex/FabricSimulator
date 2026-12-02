@@ -1,0 +1,23 @@
+{
+  "name": "fabric-simulator",
+  "private": true,
+  "version": "3.0.0",
+  "description": "Cloth, rope and jelly simulation in the browser: C++ physics compiled to WebAssembly, rendered with three.js.",
+  "type": "module",
+  "scripts": {
+    "wasm": "cd .. && emcmake cmake --preset wasm && cmake --build --preset wasm",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
